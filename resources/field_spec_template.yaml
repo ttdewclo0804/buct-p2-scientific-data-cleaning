@@ -1,0 +1,13 @@
+# 字段规约模板：由数据字典生成，未覆盖字段标 unmapped
+# 每个字段一行/一个条目，供清洗阶段统一引用
+fields:
+  - field: ""              # 原始列名（可能为缩写）
+    semantic: ""           # 字典给出的字段语义
+    role: key              # key|measure|time|category|id|unmapped
+    dtype: float           # float|int|str|datetime|bool|categorical
+    unit: ""               # 标准单位（来自字典/单位规则）
+    physical_min: null     # 物理下界；缺失写 null
+    physical_max: null     # 物理上界；缺失写 null
+    allowed_values: []     # 分类字段的允许取值；空表示不限制
+    missing_semantics: ""  # 字典规定的缺失记法，如 "<LOD" / "blank" / ""
+    qc_rule: ""            # 字典/单位规则给出的 QC 规则原文或引用
