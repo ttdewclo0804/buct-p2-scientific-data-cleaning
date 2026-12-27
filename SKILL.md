@@ -101,8 +101,10 @@ physical_min, physical_max, allowed_values, missing_semantics, qc_rule
 ```json
 {
   "case_id": "<原样保留>",
+  "output_contract": { "<case.json 中原样保留的全部字段>": "" },
   "status": "success|partial|failed",
   "task_type": "scientific-data-cleaning-preprocessing",
+  "deliverables": ["cleaned_<name>.csv", "cleaning.py", "run.log", "field_spec.yaml", "rules.yaml", "change_records.json", "quality_report.md", "quality_report.json", "raw_snapshot/"],
   "result": {
     "input_manifest": [{"file": "", "kind": "", "sha256": "", "encoding": ""}],
     "field_spec": [{"field": "", "semantic": "", "role": "", "dtype": "", "unit": "", "physical_min": null, "physical_max": null, "allowed_values": [], "missing_semantics": "", "qc_rule": ""}],
@@ -119,7 +121,25 @@ physical_min, physical_max, allowed_values, missing_semantics, qc_rule
   "checks": {"dictionary_read": true, "no_imputation": true, "self_consistent": true, "snapshot_preserved": true, "all_changes_logged": true}
 }
 ```
-保留 `case.json` 中 `output_contract` 的全部字段，不新增冲突字段。
+`case_id` 原样复制自输入；`output_contract` 字段全部原样保留，不新增冲突字段；`deliverables` 列出本案例实际产出的文件路径（须与 `/app/output` 实存文件一致），供完整性直接核对。
+
+## 执行优先级与交付清单
+
+**数据清洗核心纪律（贯穿全程）**：先读数据字典与规则再碰数据；缺失不当 0、不静默删除、不均值/中位数填补；字面单位换算不替代字段语义/实验条件的科学裁决；零静默修改；行级 `change_records`；每个改动追得回（原始值 + 规则 + 出处）。
+
+1. **先读实际输入（铁律）**：先 `ls /input`、`ls /app`；读 `/input/case.json`（取 `case_id`、`output_contract`）与 `/input/task.md`（含清洗工单）；定位并实际读取全部材料文件——数据表、数据字典、每指标单位/QC 规则、清洗工单。不依据文件名标签臆测内容，不依据错误领域标签补造数据。
+2. **三案例都要闭环**：预算 64 请求 / 900s / 16384 tokens 内，优先保证**每个案例都产出可用的基础交付物**（哪怕 `status=partial` 并写明 uncertainty），再回头增强单个案例；禁止在一个案例上耗尽预算导致其他案例空白。
+3. **真实执行**：数据→真实读入并按字典/规则计算（缺失/异常/重复/转换/质量报告均从清洗后的表程序化重算）；代码→真实运行并记录命令、退出码、日志；禁止只给文字建议或示例占位。
+4. **每案例交付文件清单**（全部落在 `/app/output`）：
+   ① 清洗表：`cleaned_*.csv`（UTF-8 含表头，保留原值镜像列）
+   ② 变更记录：`change_records.json`（行级 `location/before/after/rule/reason/fault_type`，逐条可回溯）
+   ③ 来源映射：`field_spec.yaml` + `rules.yaml` + `conversion_mapping`（字段/规则/单位换算的来源与依据）
+   ④ 处理代码：`cleaning.py`（真实可复跑脚本）
+   ⑤ 运行日志：`run.log`（命令 + 版本 + 退出码 + 分步文件哈希）
+   ⑥ 质量报告：`quality_report.md` + `quality_report.json`（数字与清洗表程序化一致）
+   ⑦ 原始快照：`raw_snapshot/`（字节级副本，可回退）
+   ⑧ `result.json`（见下，含 `deliverables`）
+5. **交付前自查**：逐项勾选 `resources/execution_checklist.md`；未满足项如实写进 `uncertainty`/`change_records`，不静默、不掩盖。
 
 ## 异常处理（识别并明确说明，不静默）
 - **空表 / 全列缺失**：`status=failed` 或 `partial`，报告字段级全缺失，不造数据。
